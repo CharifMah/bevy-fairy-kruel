@@ -1,0 +1,326 @@
+[package]
+name = "bevy_fairy"
+version = "0.12.0"
+edition = "2021"
+authors = ["ladvien <ladvien@example.com>"]
+description = "An agentic debugger for Bevy games: a Bevy plugin that exposes the game's state over BRP, and an MCP server that lets a coding agent read and drive it"
+homepage = "https://github.com/ladvien/bevy_fairy"
+repository = "https://github.com/ladvien/bevy_fairy"
+readme = "README.md"
+# Relicensed from GPL-3.0 to match the other `bevy_*` crates in this workspace. A GPL crate in the
+# Bevy ecosystem is unadoptable, and adoption is the whole point of mirroring these out; the GPL stays
+# with the `emerge-*` family and the game they were carved from.
+license = "MIT OR Apache-2.0"
+keywords = ["bevy", "debugging", "mcp", "gamedev", "agents"]
+categories = ["game-development", "development-tools", "command-line-utilities"]
+rust-version = "1.95"
+build = "build.rs"
+include = [
+    "src/**/*",
+    "tests/**/*",
+    "Cargo.toml",
+    "Cargo.lock",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "README.md",
+    "build.rs",
+    "scripts/bevy-fairy-control"
+]
+exclude = [
+    "target/*",
+    ".git/*",
+    "scripts/homebrew-formula.rb",
+    "docs/CLAUDE_SUBAGENT_GUIDE.md"
+]
+
+[workspace]
+# One package, one published crate. The plugin and the server are two features of it.
+resolver = "2"
+
+[[bin]]
+name = "bevy-fairy"
+path = "src/main.rs"
+# The binary is the server. A game that depends on this crate for the plugin does not need
+# it, and building it would drag the whole server tree into the game's build.
+required-features = ["server"]
+
+[dependencies]
+# --- The plugin's closure -------------------------------------------------------------
+#
+# This is the whole point of the `plugin` feature: a game that depends on `bevy_fairy` with
+# `--no-default-features --features plugin` compiles these and nothing else. No tokio, no
+# reqwest, no axum, no opentelemetry. The list is checked by `tests/plugin_leaf.rs`, which
+# fails if a crate that can synthesise an operating-system event ever appears here.
+#
+# `bevy`'s `default` feature is never turned on. A host game picks its own Bevy features, and
+# this crate adds only the few it cannot work without. `serialize` is what makes
+# `KeyCode`/`MouseButton` deserialise by name, which is how `bevy_fairy/input` accepts every
+# key Bevy knows instead of a hand-written table that goes stale.
+bevy = { version = "0.20.0", default-features = false, features = ["bevy_remote", "serialize", "bevy_window", "bevy_log"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Encodes the captured PNG.
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+# --- The server's closure -------------------------------------------------------------
+#
+# These are all optional, and all behind the `server` feature. A game that only wants the
+# plugin never compiles them.
+rmcp = { version = "0.2.1", features = ["server"], optional = true }
+rmcp-macros = { version = "0.2.1", optional = true }
+# The `JsonSchema` derive, so a handler's own types can be the source of a tool's advertised
+# schema. `rmcp` re-exports `schemars`, but a derive path needs the crate by name, and the
+# version here is the one `rmcp` already resolves (0.8.22) -- no second copy.
+schemars = { version = "0.8", optional = true }
+
+tokio = { version = "1", features = ["full"], optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
+bevy_remote = { version = "0.20", optional = true }
+thiserror = { version = "2.0", optional = true }
+tracing = { version = "0.1", optional = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+futures-util = { version = "0.3", optional = true }
+url = { version = "2.0", optional = true }
+chrono = { version = "0.4", features = ["serde"], optional = true }
+regex = { version = "1.0", optional = true }
+dashmap = { version = "6.0", optional = true }
+strsim = { version = "0.11", optional = true }
+rand = { version = "0.9.2", optional = true }
+rand_distr = { version = "0.5.1", optional = true }
+async-trait = { version = "0.1.89", optional = true }
+flate2 = { version = "1.1.2", optional = true }
+sha2 = { version = "0.10.9", optional = true }
+bincode = { version = "1", optional = true }
+tokio-stream = { version = "0.1", optional = true }
+uuid = { version = "1.0", features = ["v4", "serde"], optional = true }
+tokio-metrics = { version = "0.3", optional = true }
+sysinfo = { version = "0.30", optional = true }
+hostname = { version = "0.3", optional = true }
+rustc_version_runtime = { version = "0.3", optional = true }
+is-terminal = { version = "0.4", optional = true }
+notify = { version = "6.0", optional = true }
+once_cell = { version = "1.20", optional = true }
+num_cpus = { version = "1.16", optional = true }
+rayon = { version = "1.10", optional = true }
+
+# Screenshot captures come back over BRP as base64-encoded PNG
+base64 = { version = "0.22", optional = true }
+
+# Performance optimization dependencies
+ahash = { version = "0.8", optional = true }
+
+lazy_static = { version = "1.5", optional = true }
+
+# Web server dependencies
+hyper = { version = "1.0", features = ["full"], optional = true }
+tower = { version = "0.5", features = ["full"], optional = true }
+tower-http = { version = "0.5", features = ["auth", "cors", "trace", "metrics"], optional = true }
+axum = { version = "0.7", features = ["macros", "json"], optional = true }
+
+[features]
+# The default is the server *and* the plugin, so that `cargo test --workspace` and
+# `cargo install bevy_fairy` both cover everything in the crate. A game that wants only the
+# plugin turns the server off with `default-features = false` and never pulls its tree in.
+default = ["server", "plugin"]
+
+# The MCP server, the half an agent talks to.
+server = [
+    "dep:rmcp",
+    "dep:rmcp-macros",
+    "dep:schemars",
+    "dep:tokio",
+    "dep:reqwest",
+    "dep:bevy_remote",
+    "dep:thiserror",
+    "dep:tracing",
+    "dep:tracing-subscriber",
+    "dep:futures-util",
+    "dep:url",
+    "dep:chrono",
+    "dep:regex",
+    "dep:dashmap",
+    "dep:strsim",
+    "dep:rand",
+    "dep:rand_distr",
+    "dep:async-trait",
+    "dep:flate2",
+    "dep:sha2",
+    "dep:bincode",
+    "dep:tokio-stream",
+    "dep:uuid",
+    "dep:tokio-metrics",
+    "dep:sysinfo",
+    "dep:hostname",
+    "dep:rustc_version_runtime",
+    "dep:is-terminal",
+    "dep:notify",
+    "dep:once_cell",
+    "dep:num_cpus",
+    "dep:rayon",
+    "dep:base64",
+    "dep:ahash",
+    "dep:lazy_static",
+    "dep:hyper",
+    "dep:tower",
+    "dep:tower-http",
+    "dep:axum",
+    "dep:image",
+]
+
+# The Bevy plugin, the half a game links. `bevy` is `default-features = false` and picks up
+# only the Bevy features the plugin cannot work without.
+plugin = [
+    "dep:bevy",
+    "bevy/bevy_remote",
+    "bevy/serialize",
+    "bevy/bevy_window",
+    "bevy/bevy_log",
+]
+
+# `bevy_fairy/screenshot` and `bevy_fairy/capture`: offscreen or window capture, returned over
+# BRP. This is what turns on Bevy's renderer inside the plugin, so a headless host can leave
+# it off.
+plugin-screenshot = ["plugin", "bevy/bevy_render", "bevy/png", "dep:image", "bevy/bevy_picking"]
+
+# `bevy_fairy/ui_text`: the bevy_ui text the player can read, with rects. Needs `bevy_ui` and
+# nothing else; a headless host with no UI leaves it off.
+plugin-ui-text = ["plugin", "bevy/ui_api"]
+
+# `bevy_fairy/guide`: the agent-to-human overlay and the guided steps. It spawns a UI node, so
+# a host that keeps its UI behind its own surfaces turns this off. `bevy_picking` is only for
+# `Pickable::IGNORE`, so the overlay never eats a host's clicks.
+plugin-guide = ["plugin", "bevy/ui_api", "bevy/default_font", "bevy/bevy_picking"]
+
+# --- The server's own feature flags, unchanged from before the merge --------------------
+#
+# These select which of the server's many modules are compiled in. They mean nothing to a game
+# that only wants the plugin.
+
+# Core debugging features
+basic-debugging = []
+full-debugging = [
+    "basic-debugging",
+    "entity-inspection",
+    "performance-profiling",
+    "visual-debugging",
+    "session-management",
+    "issue-detection",
+]
+
+# Individual feature flags for granular control
+entity-inspection = []
+performance-profiling = []
+visual-debugging = ["dep:bevy", "bevy/default"]
+bevy-reflection = ["dep:bevy", "bevy/default"]
+session-management = []
+issue-detection = []
+memory-profiling = []
+time-travel = []
+orchestration = []
+
+# Performance optimizations
+optimizations = ["caching", "pooling", "lazy-init", "fast-hash"]
+caching = []
+pooling = []
+lazy-init = []
+fast-hash = []
+
+# Development and testing features
+dev-tools = ["benchmarking", "detailed-logging", "profiling"]
+benchmarking = []
+detailed-logging = []
+profiling = ["performance-profiling"]
+
+# Legacy compatibility
+visual_overlays = ["visual-debugging"]
+
+# **No `[profile.*]` on purpose.** The release settings this crate once carried (`opt-level = 3`, `lto`,
+# `codegen-units = 1`, `panic = "abort"`, `strip`) were dropped while it lived inside a game workspace, and
+# `panic = "abort"` is a real behavioural difference: under `abort` a panic in a spawned tokio task takes
+# the process down; with unwinding the runtime catches it and keeps serving. Set them in your own build
+# if you want the abort behaviour.
+
+[dev-dependencies]
+tokio-test = "0.4"
+bevy = { version = "0.20", features = ["default", "bevy_remote"] }
+nix = { version = "0.27", features = ["signal", "process"] }
+tempfile = "3.0"
+sha2 = "0.10.9"
+rand = "0.9.2"
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = "0.3"
+
+# The plugin's own tests need the plugin. `required-features` keeps them from being built when
+# the plugin is off, rather than failing to compile.
+[[test]]
+name = "plugin_clock"
+required-features = ["plugin"]
+
+
+[[test]]
+name = "plugin_ring"
+required-features = ["plugin"]
+[[test]]
+name = "plugin_commands"
+required-features = ["plugin"]
+
+[[test]]
+name = "plugin_guide_steps"
+required-features = ["plugin-guide"]
+
+[[test]]
+name = "plugin_input_edges"
+required-features = ["plugin"]
+
+[[test]]
+name = "plugin_input_params"
+required-features = ["plugin"]
+
+[[test]]
+name = "plugin_ui_text"
+required-features = ["plugin-ui-text"]
+
+[[test]]
+name = "plugin_pointer"
+required-features = ["plugin-screenshot"]
+
+[[test]]
+name = "plugin_leaf"
+required-features = ["plugin"]
+
+# The plugin's examples need the plugin's own feature set on.
+[[example]]
+name = "plugin_agent_scene"
+required-features = ["plugin-screenshot"]
+
+[[example]]
+name = "plugin_cursor_drag_lands"
+required-features = ["plugin"]
+
+[[example]]
+name = "plugin_guided_steps_land"
+required-features = ["plugin-guide"]
+
+[[example]]
+name = "plugin_injected_input_lands"
+required-features = ["plugin"]
+
+[[example]]
+name = "plugin_typed_text_lands"
+required-features = ["plugin"]
+
+# The fixture game the tools are checked against. Headless, so it needs only the plugin.
+[[example]]
+name = "fixture_game"
+required-features = ["plugin"]
+
+# The fixture game rendered offscreen, headless, for the README's GIFs. It renders, so it needs
+# the capture feature.
+[[example]]
+name = "demo_game"
+required-features = ["plugin-screenshot"]
+
+# Runs the fixture in-process, so it needs both halves.
+[[test]]
+name = "fixture_ground_truth"
+required-features = ["server", "plugin"]
