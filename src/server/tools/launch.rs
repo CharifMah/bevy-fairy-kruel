@@ -12,7 +12,7 @@
 //!   goes to a log file this module names), and it outlives this server. It waits for BRP and
 //!   answers with the pid, the port, whether the game is ready and which frame it is on.
 //! - `kill` stops a process **this server started**. A pid it did not start is refused unless
-//!   the caller passes `force`, because the other `genesia.exe` on the machine is somebody
+//!   the caller passes `force`, because the other `kruel.exe` on the machine is somebody
 //!   else's instance and closing it ends their test.
 //!
 //! A port that already answers BRP is never launched over: the reply is a refusal that carries
@@ -123,7 +123,7 @@ pub async fn launch(state: &LaunchState, request: Launch<'_>) -> Value {
     let wait_ms = wait_ms.clamp(POLL.as_millis() as u64, MAX_WAIT_MS);
 
     // The executable: resolved against `cwd` when it is relative, so a caller may pass
-    // `target/debug/genesia.exe` with `cwd` set to the worktree it belongs to.
+    // `target/debug/kruel.exe` with `cwd` set to the worktree it belongs to.
     let cwd_given = cwd.map(PathBuf::from);
     if let Some(dir) = &cwd_given {
         if !dir.is_dir() {
@@ -145,7 +145,7 @@ pub async fn launch(state: &LaunchState, request: Launch<'_>) -> Value {
             "exe": exe_path.display().to_string(),
         }), format!(
             "no such executable: {} — `launch` needs the path of the game binary, absolute or \
-             relative to `cwd` (for example <worktree>/target/debug/genesia.exe); nothing was started",
+             relative to `cwd` (for example <worktree>/target/debug/kruel.exe); nothing was started",
             exe_path.display()
         ));
     }
@@ -648,8 +648,8 @@ mod tests {
 
     #[test]
     fn a_log_path_is_named_after_the_binary_and_lives_outside_the_checkout() {
-        let path = log_path(Path::new("C:/work/genesia/target/debug/genesia.exe")).expect("a log path");
-        assert!(path.to_string_lossy().contains("genesia"));
+        let path = log_path(Path::new("C:/work/kruel/target/debug/kruel.exe")).expect("a log path");
+        assert!(path.to_string_lossy().contains("kruel"));
         assert!(path.to_string_lossy().ends_with(".log"));
         assert!(path.starts_with(launch_log_dir()));
     }

@@ -4,7 +4,7 @@ A copy of the published `bevy_fairy` 0.12.0 source (from
 `~/.cargo/registry/src/index.crates.io-*/bevy_fairy-0.12.0`), with two tools added so an agent
 can start and stop the game it debugs instead of typing a launch command into a shell.
 
-Nothing else was changed, and nothing here is part of the Genesia repository.
+Nothing else was changed, and nothing here is part of the Kruel repository.
 
 ## What was added
 
@@ -62,9 +62,9 @@ The list must include `launch` and `kill`. Then a real launch, in an MCP client:
 
 ```json
 {"name": "launch", "arguments": {
-  "exe": "D:/Projet/CODE/Projet_Jeux/Projet_Procedural/Genesia2/target/debug/genesia.exe",
+  "exe": "D:/Projet/CODE/Projet_Jeux/Projet_Procedural/Genesia2/target/debug/kruel.exe",
   "args": ["--sujet", "wt-exemple", "--test", "..."],
-  "env": {"GENESIA_AGENT": "1", "GENESIA_BRP_PORT": "15702"},
+  "env": {"KRUEL_AGENT": "1", "KRUEL_BRP_PORT": "15702"},
   "wait_ms": 5000
 }}
 ```
